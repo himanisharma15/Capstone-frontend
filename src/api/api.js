@@ -11,6 +11,9 @@ import { generateDoctorsWithGemini } from "./gemini";
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Get API base URL from environment variables
+const API_BASE_URL = import.meta.env.VITE_API_URL || '';
+
 // Cache for AI-generated doctors
 let aiDoctorsCache = null;
 let cacheTimestamp = null;
@@ -20,6 +23,22 @@ const matches = (value, query) =>
   value.toLowerCase().includes(query.trim().toLowerCase());
 
 export async function fetchDoctors({ specialty, location, query }) {
+  // If we have a backend URL, fetch from there
+  if (API_BASE_URL) {
+    try {
+      const params = new URLSearchParams();
+      if (specialty) params.append('specialty', specialty);
+      if (location) params.append('location', location);
+      if (query) params.append('query', query);
+      
+      const response = await fetch(`${API_BASE_URL}/api/doctors?${params.toString()}`);
+      if (!response.ok) throw new Error('Network response was not ok');
+      return await response.json();
+    } catch (error) {
+      console.warn('Backend fetch failed, falling back to local/AI:', error);
+    }
+  }
+
   await wait(300);
   
   // Try to use Gemini AI if API key is available and cache is stale
